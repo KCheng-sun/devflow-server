@@ -22,17 +22,37 @@ go run ./cmd/devflow          # 监听 :8080，数据库 ./devflow-server.db
 | `SMTP_USER` / `SMTP_PASS` | 空 | SMTP 凭证 |
 | `SMTP_FROM` | `devflow@localhost` | 发件人 |
 
-## 构建
+## 构建（Docker）
+
+多阶段构建，纯 Go 静态二进制，非 root 运行，数据落在 `/data` 卷：
 
 ```bash
-CGO_ENABLED=0 go build -o devflow-server ./cmd/devflow
+docker build -t devflow-server .
+
+# 国内网络（Docker Hub 直连不通时）用镜像源 build-arg：
+docker build \
+  --build-arg GO_IMG=docker.m.daocloud.io/library/golang:1.27-alpine \
+  --build-arg RUN_IMG=docker.m.daocloud.io/library/alpine:3.21 \
+  -t devflow-server .
 ```
 
-Linux 交叉编译（Windows 上）：
+## 部署（Docker）
 
 ```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o devflow-server-linux ./cmd/devflow
+docker compose up -d           # 本地镜像已存在则直接用，否则自动构建
+
+# 国内网络（Docker Hub 直连不通时）首次构建换镜像源：
+GO_IMG=docker.m.daocloud.io/library/golang:1.27-alpine \
+RUN_IMG=docker.m.daocloud.io/library/alpine:3.21 \
+docker compose up -d --build
 ```
+
+要点：
+
+- `BASE_URL` 必须改成对外域名（验证/邀请链接用它拼），线上配合任意反代终止 TLS 即可
+- 未设 `SMTP_HOST` 时验证链接打逆容器日志：`docker compose logs devflow-server`
+- 数据备份 = 备份 `devflow-data` 卷（単个 SQLite 文件）
+- 重启不丢数据；限流器状态在内存，重启清零
 
 ## 重新生成 TS 契约
 
@@ -44,15 +64,9 @@ cd internal/types && go generate
 
 约定：两个仓库目录必须同级摆放（`devflow/` 与 `devflow-server/`），生成路径按相对路径写死。
 
-## 部署（systemd + Caddy）
+## 部署
 
-- `deploy/devflow-server.service`：systemd 单元，`/opt/devflow-server/devflow-server` + `WorkingDirectory=/var/lib/devflow-server`（数据库落这里）
-- `deploy/Caddyfile`：反代 `:443` → `127.0.0.1:8080`，自动 HTTPS
-
-```bash
-sudo cp deploy/devflow-server.service /etc/systemd/system/
-sudo systemctl enable --now devflow-server
-```
+见上「构建/部署（Docker）」：`docker compose up -d`，环境变量用 compose 的 `environment` 段配置。
 
 ## API 概览
 

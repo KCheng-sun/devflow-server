@@ -1,0 +1,27 @@
+services:
+  devflow-server:
+    build:
+      context: .
+      # 基础镜像可经环境变量换国内源：
+      #   GO_IMG=docker.m.daocloud.io/library/golang:1.27-alpine
+      #   RUN_IMG=docker.m.daocloud.io/library/alpine:3.21
+      args:
+        GO_IMG: ${GO_IMG:-golang:1.27-alpine}
+        RUN_IMG: ${RUN_IMG:-alpine:3.21}
+    image: devflow-server:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - devflow-data:/data
+    environment:
+      BASE_URL: ${BASE_URL:-http://localhost:8080}
+      # SMTP（不设则验证链接进容器日志：docker compose logs）
+      # SMTP_HOST: smtp.example.com
+      # SMTP_PORT: "587"
+      # SMTP_USER: ...
+      # SMTP_PASS: ...
+      # SMTP_FROM: devflow@example.com
+    restart: unless-stopped
+
+volumes:
+  devflow-data:

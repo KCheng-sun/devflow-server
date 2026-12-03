@@ -1,0 +1,5 @@
+.git
+*.db
+*.db-journal
+devflow-server
+devflow-server.exe
