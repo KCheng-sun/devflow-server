@@ -129,11 +129,23 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, toUser(userFrom(r)))
 }
 
-// POST /api/auth/resend —— 重发验证邮件
+// POST /api/auth/resend —— 凭邮箱重发验证邮件（无鉴权：未验证用户拿不到 token）
+// 不存在/已验证都回 204，不暴露邮箱是否注册过
 func (a *API) resend(w http.ResponseWriter, r *http.Request) {
-	user := userFrom(r)
-	if user.EmailVerified {
-		writeErr(w, 400, "already_verified", "邮箱已验证过")
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := decodeBody(r, &req); err != nil {
+		writeErr(w, 400, "bad_request", "请求格式错误")
+		return
+	}
+	user, err := a.store.UserByEmailOrAccount(req.Email)
+	if err != nil {
+		writeErr(w, 500, "internal", "服务开小差了")
+		return
+	}
+	if user == nil || user.EmailVerified {
+		w.WriteHeader(204)
 		return
 	}
 	if err := a.sendVerification(user.ID, user.Email); err != nil {

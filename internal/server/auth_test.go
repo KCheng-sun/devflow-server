@@ -115,11 +115,25 @@ func TestVerifyPageInvalidCode(t *testing.T) {
 
 func TestResendVerification(t *testing.T) {
 	r, _, fm := newTestServer(t)
-	// 未验证用户登录被拦，无法走到 resend；已验证用户 resend → 400 already_verified
+	// 未验证用户凭邮箱重发 → 204 + 新链接（旧 resend 需登录，未验证用户不可达）
+	do(t, r, "POST", "/api/auth/register", map[string]string{
+		"username": "henry", "email": "henry@t.cn", "password": "pass12345",
+	}, "")
+	before := len(fm.Links)
+	w := do(t, r, "POST", "/api/auth/resend", map[string]string{"email": "henry@t.cn"}, "")
+	if w.Code != 204 {
+		t.Fatalf("resend: got %d %s", w.Code, w.Body.String())
+	}
+	if len(fm.Links) != before+1 {
+		t.Fatalf("no new link: %d", len(fm.Links))
+	}
+	// 已验证用户 resend → 204 静默（不暴露邮箱状态）
 	registerVerified(t, r, fm, "iris")
-	tok := login(t, r, "iris", "pass12345")
-	w := do(t, r, "POST", "/api/auth/resend", nil, tok)
-	if w.Code != 400 {
-		t.Fatalf("verified user resend should be 400, got %d %s", w.Code, w.Body.String())
+	w = do(t, r, "POST", "/api/auth/resend", map[string]string{"email": "iris@t.cn"}, "")
+	if w.Code != 204 {
+		t.Fatalf("verified resend: got %d", w.Code)
+	}
+	if len(fm.Links) != before+2 {
+		t.Fatalf("verified resend should not send: %d", len(fm.Links))
 	}
 }

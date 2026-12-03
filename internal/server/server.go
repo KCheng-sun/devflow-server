@@ -35,18 +35,13 @@ func New(cfg Config) *chi.Mux {
 		r.Use(rateLimit(5))
 		r.Post("/api/auth/register", a.register)
 		r.Post("/api/auth/login", a.login)
+		r.Post("/api/auth/resend", a.resend) // 无鉴权：未验证用户拿不到 token，凭邮箱重发
 		r.Get("/verify/{code}", a.verifyLanding)
 	})
 
 	if a.store == nil {
 		return r // 脚手架态：到此为止
 	}
-
-	r.Group(func(r chi.Router) {
-		r.Use(a.requireAuth)
-		r.Use(rateLimit(5))
-		r.Post("/api/auth/resend", a.resend)
-	})
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.requireAuth)
