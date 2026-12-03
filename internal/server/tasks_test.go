@@ -223,6 +223,18 @@ func TestAssigneeRules(t *testing.T) {
 	if w.Code != 400 {
 		t.Fatalf("assign non-member: got %d %s", w.Code, w.Body.String())
 	}
+	// owner 改指派 → 落库生效（回归：UPDATE 曾漏写 assignee_id）
+	w = do(t, r, "PATCH", fmt.Sprintf("/api/tasks/%d", taskID), map[string]any{"assignee_id": userIDOf(t, st, "queen")}, ownerTok)
+	if w.Code != 200 {
+		t.Fatalf("owner reassign: got %d %s", w.Code, w.Body.String())
+	}
+	var reassigned struct {
+		AssigneeUsername string `json:"assignee_username"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &reassigned)
+	if reassigned.AssigneeUsername != "queen" {
+		t.Fatalf("reassign not persisted: %s", w.Body.String())
+	}
 	// member 编辑别人的任务 → 403（admin 建卡指派给自己）
 	ownerTask := mustCreateTask(t, r, ownerTok, pid, s1, userIDOf(t, st, "queen"), "owner 自己的卡")
 	w = do(t, r, "PATCH", fmt.Sprintf("/api/tasks/%d", ownerTask), map[string]any{"title": "篡改"}, memberTok)

@@ -184,6 +184,10 @@ func (s *Store) UpdateTask(id int64, patch types.TaskPatch) (TaskRow, error) {
 		title = &t
 	}
 	desc := or(patch.Description, strp(current.Description))
+	assignee := current.AssigneeID
+	if patch.AssigneeID != nil {
+		assignee = *patch.AssigneeID
+	}
 	// 三态：nil=不改；""=清空；ISO=设置
 	start := current.StartAt
 	if patch.StartAt != nil {
@@ -195,8 +199,8 @@ func (s *Store) UpdateTask(id int64, patch types.TaskPatch) (TaskRow, error) {
 	}
 	dueChanged := (due == nil) != (current.DueAt == nil) || (due != nil && current.DueAt != nil && *due != *current.DueAt)
 	_, err = s.db.Exec(
-		`UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?, updated_at = ? WHERE id = ?`,
-		title, desc, start, due, nowISO(), id)
+		`UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?, assignee_id = ?, updated_at = ? WHERE id = ?`,
+		title, desc, start, due, assignee, nowISO(), id)
 	if err != nil {
 		return TaskRow{}, err
 	}
