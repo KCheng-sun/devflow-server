@@ -162,6 +162,22 @@ func (s *Store) SaveStatuses(projectID int64, input []types.StatusInput) ([]Stat
 			realNames = append(realNames, realName{newID, names[idx]})
 		}
 	}
+	// ②5 先删不在最终集合的旧行（此时存量行都已是临时名或待删，腾出名字给真名阶段）。
+	// 放到真名阶段之后会在整表换名时撞 UNIQUE（迁移场景：新行复用出厂状态名）
+	var finalIDs []int64
+	for _, id := range keyToID {
+		finalIDs = append(finalIDs, id)
+	}
+	ph := strings.Repeat("?,", len(finalIDs))
+	ph = ph[:len(ph)-1]
+	args := make([]any, len(finalIDs)+1)
+	args[0] = projectID
+	for i, id := range finalIDs {
+		args[i+1] = id
+	}
+	if _, err := tx.Exec(`DELETE FROM statuses WHERE project_id = ? AND id NOT IN (`+ph+`)`, args...); err != nil {
+		return nil, err
+	}
 	for _, rn := range realNames {
 		if _, err := tx.Exec(`UPDATE statuses SET name = ? WHERE id = ?`, rn.name, rn.id); err != nil {
 			return nil, err
@@ -179,21 +195,6 @@ func (s *Store) SaveStatuses(projectID int64, input []types.StatusInput) ([]Stat
 		if _, err := tx.Exec(`UPDATE statuses SET allowed_next = ? WHERE id = ?`, string(j), keyToID[item.Key]); err != nil {
 			return nil, err
 		}
-	}
-	// ④ 删除不在最终集合中的行（finalIDs 非空：len(input)>0 已校验）
-	var finalIDs []int64
-	for _, id := range keyToID {
-		finalIDs = append(finalIDs, id)
-	}
-	ph := strings.Repeat("?,", len(finalIDs))
-	ph = ph[:len(ph)-1]
-	args := make([]any, len(finalIDs)+1)
-	args[0] = projectID
-	for i, id := range finalIDs {
-		args[i+1] = id
-	}
-	if _, err := tx.Exec(`DELETE FROM statuses WHERE project_id = ? AND id NOT IN (`+ph+`)`, args...); err != nil {
-		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -60,6 +61,7 @@ func (a *API) requireAuth(next http.Handler) http.Handler {
 		sha := hex.EncodeToString(sum[:])
 		user, err := a.store.SessionUser(sha)
 		if err != nil {
+			log.Printf("[http] session 查询失败: %v", err)
 			writeErr(w, 500, "internal", "服务开小差了")
 			return
 		}
@@ -134,6 +136,7 @@ func mapStoreErr(w http.ResponseWriter, err error, notFoundStatus int) bool {
 		writeErr(w, notFoundStatus, "not_found", "不存在或已失效")
 		return true
 	}
+	log.Printf("[http] 未识别的 store 错误: %v", err)
 	writeErr(w, 500, "internal", "服务开小差了")
 	return true
 }

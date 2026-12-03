@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"testing"
 
 	"devflow/server/internal/types"
@@ -56,5 +57,38 @@ func TestUpdateTaskEmptyStringClearsDates(t *testing.T) {
 	}
 	if tk.StartAt != nil {
 		t.Fatalf("创建时空串应存 NULL，得到 %q", *tk.StartAt)
+	}
+}
+
+// 整表保存复用出厂状态名（v1 迁移场景）：旧顺序会在真名阶段撞 UNIQUE
+func TestSaveStatusesReuseSeededNames(t *testing.T) {
+	s := openTestStore(t)
+	if _, err := s.CreateUser("bob", "b@x.dev", "hashhash"); err != nil {
+		t.Fatal(err)
+	}
+	proj, err := s.CreateProject(1, "p2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 无 id 整表写入，名字与出厂的「待办/完成」重叠
+	got, err := s.SaveStatuses(proj.ID, []types.StatusInput{
+		{Key: "k1", Name: "待办", AllowedNext: []string{"k2"}},
+		{Key: "k2", Name: "开发中", AllowedNext: []string{"k1"}},
+		{Key: "k3", Name: "完成", IsDone: true},
+	})
+	if err != nil {
+		t.Fatalf("整表同名替换应成功: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("应剩 3 个状态，得到 %d", len(got))
+	}
+	if got[0].Name != "待办" || got[2].Name != "完成" {
+		t.Fatalf("状态名顺序不对: %+v", got)
+	}
+	// allowed_next 引用已换成新 id
+	var ids []int64
+	_ = json.Unmarshal([]byte(got[0].AllowedNext), &ids)
+	if len(ids) != 1 || ids[0] != got[1].ID {
+		t.Fatalf("allowed_next 应指向新行: %+v", ids)
 	}
 }
