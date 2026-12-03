@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -60,6 +61,7 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.sendVerification(uid, req.Email); err != nil {
+		log.Printf("[mail] 注册验证邮件发送失败 email=%s err=%v", req.Email, err)
 		writeErr(w, 500, "mail_failed", "验证邮件发送失败，请稍后重试")
 		return
 	}

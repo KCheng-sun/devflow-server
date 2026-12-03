@@ -26,7 +26,45 @@ func (m SMTPMailer) SendVerification(email, link string) error {
 	if m.Username != "" {
 		auth = smtp.PlainAuth("", m.Username, m.Password, m.Host)
 	}
+	if m.Port == "465" { // 隐式 TLS 端口：net/smtp 的 SendMail 只做 STARTTLS
+		return m.sendTLS(addr, auth, email, msg)
+	}
 	return smtp.SendMail(addr, auth, m.From, []string{email}, []byte(msg))
+}
+
+func (m SMTPMailer) sendTLS(addr string, auth smtp.Auth, to, msg string) error {
+	conn, err := tls.Dial("tcp", addr, &tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	c, err := smtp.NewClient(conn, m.Host)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	if auth != nil {
+		if err := c.Auth(auth); err != nil {
+			return err
+		}
+	}
+	if err := c.Mail(m.From); err != nil {
+		return err
+	}
+	if err := c.Rcpt(to); err != nil {
+		return err
+	}
+	w, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write([]byte(msg)); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return c.Quit()
 }
 
 var _ Mailer = SMTPMailer{}
