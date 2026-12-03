@@ -121,6 +121,8 @@ func nextPosition(tx *sql.Tx, statusID int64) (int64, error) {
 func (s *Store) CreateTask(projectID, assigneeID, actorID int64, in types.TaskCreate) (TaskRow, error) {
 	title := strings.TrimSpace(in.Title)
 	dummyTitle := title
+	// 客户端清空日期 = 空字符串（JSON null/缺省与“不改”无法区分，定 "" 为清空信号）
+	in.StartAt, in.DueAt = normDate(in.StartAt), normDate(in.DueAt)
 	if err := validateTask(&dummyTitle, in.StartAt, in.DueAt); err != nil {
 		return TaskRow{}, err
 	}
@@ -182,9 +184,16 @@ func (s *Store) UpdateTask(id int64, patch types.TaskPatch) (TaskRow, error) {
 		title = &t
 	}
 	desc := or(patch.Description, strp(current.Description))
-	start := or(patch.StartAt, current.StartAt)
-	due := or(patch.DueAt, current.DueAt)
-	dueChanged := patch.DueAt != nil && deref(patch.DueAt) != deref(current.DueAt)
+	// 三态：nil=不改；""=清空；ISO=设置
+	start := current.StartAt
+	if patch.StartAt != nil {
+		start = normDate(patch.StartAt)
+	}
+	due := current.DueAt
+	if patch.DueAt != nil {
+		due = normDate(patch.DueAt)
+	}
+	dueChanged := (due == nil) != (current.DueAt == nil) || (due != nil && current.DueAt != nil && *due != *current.DueAt)
 	_, err = s.db.Exec(
 		`UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?, updated_at = ? WHERE id = ?`,
 		title, desc, start, due, nowISO(), id)
@@ -507,6 +516,14 @@ func or[T any](p *T, fallback *T) *T {
 }
 
 func strp(s string) *string { return &s }
+
+// normDate 空字符串（客户端清空日期）→ nil；其余原样
+func normDate(p *string) *string {
+	if p == nil || *p == "" {
+		return nil
+	}
+	return p
+}
 
 func deref(p *string) string {
 	if p == nil {
