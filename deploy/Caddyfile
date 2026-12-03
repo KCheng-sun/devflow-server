@@ -1,0 +1,5 @@
+# Caddy 反代：自动 HTTPS，静态压缩，限内网转发到本地服务
+api.devflow.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

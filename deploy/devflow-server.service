@@ -1,0 +1,26 @@
+[Unit]
+Description=DevFlow team server
+After=network.target
+
+[Service]
+Type=simple
+User=devflow
+Group=devflow
+ExecStart=/opt/devflow-server/devflow-server
+WorkingDirectory=/var/lib/devflow-server
+Environment=PORT=8080
+Environment=DB_PATH=/var/lib/devflow-server/devflow-server.db
+# 对外域名（验证/邀请链接基地址）
+Environment=BASE_URL=https://api.devflow.example.com
+# SMTP（不设则验证链接进日志）
+EnvironmentFile=-/etc/devflow-server.env
+Restart=on-failure
+RestartSec=5
+
+# 加固
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/devflow-server
+
+[Install]
+WantedBy=multi-user.target
