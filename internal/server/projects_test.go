@@ -86,6 +86,22 @@ func TestProjectRoleMatrix(t *testing.T) {
 	if w := do(t, r, "DELETE", fmt.Sprintf("/api/projects/%d/members/%d", pid, rkID), nil, adminTok); w.Code != 204 {
 		t.Fatalf("admin removes member: got %d %s", w.Code, w.Body.String())
 	}
+	// 名下有任务的成员不能移除；改派后才能移除
+	registerAndLogin(t, r, fm, "porter")
+	addMemberDirect(t, st, pid, "porter", "member")
+	pfID := userIDOf(t, st, "porter")
+	s1 := firstStatusID(t, r, ownerTok, pid)
+	tk := mustCreateTask(t, r, ownerTok, pid, s1, pfID, "porter 的卡")
+	if w := do(t, r, "DELETE", fmt.Sprintf("/api/projects/%d/members/%d", pid, pfID), nil, ownerTok); w.Code != 409 {
+		t.Fatalf("remove member with tasks: got %d %s", w.Code, w.Body.String())
+	}
+	if w := do(t, r, "PATCH", fmt.Sprintf("/api/tasks/%d", tk), map[string]any{"assignee_id": bossID}, ownerTok); w.Code != 200 {
+		t.Fatalf("reassign porters task: got %d %s", w.Code, w.Body.String())
+	}
+	if w := do(t, r, "DELETE", fmt.Sprintf("/api/projects/%d/members/%d", pid, pfID), nil, ownerTok); w.Code != 204 {
+		t.Fatalf("remove after reassign: got %d %s", w.Code, w.Body.String())
+	}
+
 	// 非成员 404（不暴露存在性）
 	if w := do(t, r, "GET", fmt.Sprintf("/api/projects/%d/members", pid), nil, outsideTok); w.Code != 404 {
 		t.Fatalf("outsider list members: got %d", w.Code)

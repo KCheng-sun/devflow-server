@@ -62,6 +62,15 @@ func (s *Store) SetMemberRole(projectID, userID int64, role string) error {
 	return nil
 }
 
+// CountMemberTasks 该成员在项目名下的任务数（含归档，都算占用）
+func (s *Store) CountMemberTasks(projectID, userID int64) (int64, error) {
+	var n int64
+	err := s.db.QueryRow(
+		`SELECT COUNT(*) FROM tasks WHERE project_id = ? AND assignee_id = ?`,
+		projectID, userID).Scan(&n)
+	return n, err
+}
+
 func (s *Store) RemoveMember(projectID, userID int64) error {
 	r, err := s.db.Exec(`DELETE FROM members WHERE project_id = ? AND user_id = ?`, projectID, userID)
 	if err != nil {

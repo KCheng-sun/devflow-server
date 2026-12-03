@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -158,6 +159,14 @@ func (a *API) removeMember(w http.ResponseWriter, r *http.Request) {
 	}
 	if roleFrom(r) == "admin" && targetRole != "member" {
 		writeErr(w, 403, "forbidden", "管理员只能移除普通成员")
+		return
+	}
+	// 名下还有任务（含归档）的成员不能移除，避免任务悬空指派
+	if n, err := a.store.CountMemberTasks(pid, uid); err != nil {
+		writeErr(w, 500, "internal", "服务器错误")
+		return
+	} else if n > 0 {
+		writeErr(w, 409, "has_tasks", fmt.Sprintf("该成员名下还有 %d 个任务（含归档），先改派或删除后再移除", n))
 		return
 	}
 	if err := a.store.RemoveMember(pid, uid); err != nil {
