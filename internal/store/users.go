@@ -54,3 +54,12 @@ func (s *Store) SetEmailVerified(userID int64) error {
 	_, err := s.db.Exec(`UPDATE users SET email_verified = 1 WHERE id = ?`, userID)
 	return err
 }
+
+// DeleteUser 注册邮件发送失败时回滚半截账号（连带验证码，外键不强制）
+func (s *Store) DeleteUser(userID int64) error {
+	if _, err := s.db.Exec(`DELETE FROM verify_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`DELETE FROM users WHERE id = ?`, userID)
+	return err
+}

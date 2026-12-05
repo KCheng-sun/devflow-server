@@ -62,6 +62,7 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.sendVerification(uid, req.Email); err != nil {
 		log.Printf("[mail] 注册验证邮件发送失败 email=%s err=%v", req.Email, err)
+		_ = a.store.DeleteUser(uid) // 回滚半截账号，别占住用户名/邮箱
 		writeErr(w, 500, "mail_failed", "验证邮件发送失败，请稍后重试")
 		return
 	}

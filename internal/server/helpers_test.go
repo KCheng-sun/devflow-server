@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"path/filepath"
@@ -17,16 +18,20 @@ import (
 
 // FakeMailer 记录发出的验证链接
 type FakeMailer struct {
-	mu    sync.Mutex
-	Links []string
+	mu     sync.Mutex
+	Links  []string
 	Emails []string
+	Fail   bool // 置 true 模拟发信失败
 }
 
 func (f *FakeMailer) SendVerification(email, link string) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.Links = append(f.Links, link)
 	f.Emails = append(f.Emails, email)
+	f.mu.Unlock()
+	if f.Fail {
+		return errors.New("smtp boom")
+	}
 	return nil
 }
 

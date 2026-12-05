@@ -137,3 +137,20 @@ func TestResendVerification(t *testing.T) {
 		t.Fatalf("verified resend should not send: %d", len(fm.Links))
 	}
 }
+
+// 发信失败的注册必须回滚账号：同名同邮箱可立即重试
+func TestRegisterRollbackOnMailFailure(t *testing.T) {
+	r, _, fm := newTestServer(t)
+	fm.Fail = true
+	w := do(t, r, "POST", "/api/auth/register", map[string]string{
+		"username": "hank", "email": "hank@x.dev", "password": "passw0rd123"}, "")
+	if w.Code != 500 {
+		t.Fatalf("register with mail failure: got %d %s", w.Code, w.Body.String())
+	}
+	fm.Fail = false
+	w = do(t, r, "POST", "/api/auth/register", map[string]string{
+		"username": "hank", "email": "hank@x.dev", "password": "passw0rd123"}, "")
+	if w.Code != 201 {
+		t.Fatalf("re-register after rollback: got %d %s", w.Code, w.Body.String())
+	}
+}
